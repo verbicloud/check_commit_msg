@@ -1,7 +1,7 @@
 import sys
 import tempfile
 import unittest
-from unittest import mock
+import unittest.mock
 
 from check_commit_msg.hook import main
 
@@ -10,9 +10,10 @@ def exit_code(message):
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
         f.write(message)
         f.flush()
-        with mock.patch.object(sys, "argv", ["hook", f.name]), mock.patch("builtins.print"):
+        with unittest.mock.patch.object(sys, "argv", ["hook", f.name]), unittest.mock.patch("builtins.print"):
             try:
                 main()
+                return 0
             except SystemExit as e:
                 return e.code
 
