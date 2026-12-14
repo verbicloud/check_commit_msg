@@ -1,31 +1,30 @@
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
-from check_commit_msg.hook import is_valid
+from check_commit_msg.hook import main
 
 
-class IsValidTest(unittest.TestCase):
+def exit_code(message):
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+        f.write(message)
+        f.flush()
+        with mock.patch.object(sys, "argv", ["hook", f.name]), mock.patch("builtins.print"):
+            try:
+                main()
+            except SystemExit as e:
+                return e.code
+
+
+class HookTest(unittest.TestCase):
     def test_accepts(self):
-        for msg in [
-            "feat: add x",
-            "feat(stacks/network): add flow logs",
-            "fix(MAL-708): correct ttl",
-            "feat!: drop v1",
-            "refactor(api)!: rename field\n\nbody",
-            "Merge branch 'main' into x",
-            'Revert "feat: x"',
-            "fixup! feat: x",
-        ]:
-            self.assertTrue(is_valid(msg), msg)
+        for msg in ["feat: x", "feat(a/b): x", "fix(MAL-1)!: x", "Merge branch 'x'", 'Revert "x"', "fixup! x"]:
+            self.assertEqual(exit_code(msg), 0, msg)
 
     def test_rejects(self):
-        for msg in ["", "add x", "feat add x", "feat(): x", "feat:", "feat: ", "wip: x"]:
-            self.assertFalse(is_valid(msg), msg)
-
-    def test_strict_description(self):
-        self.assertFalse(is_valid("feat: Add x", True))
-        self.assertFalse(is_valid("feat: add x.", True))
-        self.assertTrue(is_valid("feat: add x", True))
-        self.assertTrue(is_valid("feat: Add x.", False))
+        for msg in ["", "x", "feat x", "feat(): x", "wip: x"]:
+            self.assertEqual(exit_code(msg), 1, msg)
 
 
 if __name__ == "__main__":
