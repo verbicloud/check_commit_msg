@@ -1,3 +1,4 @@
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -33,10 +34,17 @@ Your commit message:"""
 
 
 def main():
-    commit_msg_file = Path(sys.argv[1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--strict-description",
+        action="store_true",
+        help="require a description that starts lowercase and has no trailing period",
+    )
+    parser.add_argument("commit_msg_file", type=Path)
+    args = parser.parse_args()
 
     # Read the commit message
-    message = commit_msg_file.read_text().strip()
+    message = args.commit_msg_file.read_text().strip()
     options = [
         "fix",
         "feat",
@@ -56,9 +64,12 @@ def main():
         sys.exit(0)
 
     # type(scope)!: description, scope and "!" optional
-    if any(re.match(rf"{prefix}(\([^)]+\))?!?:", message, re.IGNORECASE) for prefix in options):
-        # good commit
-        sys.exit(0)
+    match = re.match(rf"({'|'.join(options)})(\([^)]+\))?!?:", message, re.IGNORECASE)
+    if match:
+        description = message.splitlines()[0][match.end():].strip()
+        if not (args.strict_description and (description[:1].isupper() or description.endswith("."))):
+            # good commit
+            sys.exit(0)
 
     print(ColorText.format(ERROR_MESSAGE, "red"))
     print(ColorText.format(INSTRUCTION, "yellow"))
