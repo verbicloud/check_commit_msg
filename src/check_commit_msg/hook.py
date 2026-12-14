@@ -1,3 +1,5 @@
+import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -12,7 +14,7 @@ class ColorText:
         return f"{getattr(ColorText, color)}{string}{ColorText.END}"
 
 
-ERROR_MESSAGE = "❌ ERROR: Commit message must start with a valid conventional commit type"
+ERROR_MESSAGE = "❌ ERROR: Commit message must follow conventional commits: type(scope)!: description"
 INSTRUCTION = """Version Bump Triggers:
   - fix: Bug fixes (patch version bump)
   - feat: New features (minor version bump)
@@ -30,28 +32,51 @@ No Version Bump:
 
 Your commit message:"""
 
+OPTIONS = [
+    "fix",
+    "feat",
+    "docs",
+    "style",
+    "refactor",
+    "perf",
+    "test",
+    "build",
+    "ci",
+    "chore",
+    "revert",
+]
 
-def main():
-    commit_msg_file = Path(sys.argv[1])
 
-    # Read the commit message
-    message = commit_msg_file.read_text().strip()
-    options = [
-        "fix",
-        "feat",
-        "docs",
-        "style",
-        "refactor",
-        "perf",
-        "test",
-        "build",
-        "ci",
-        "chore",
-        "revert",
- ]
+SKIP = re.compile(r'^(Merge |Merged |Revert "|(fixup|squash)!)')
+SUBJECT = re.compile(
+    rf"^(?P<type>{'|'.join(OPTIONS)})(\([^)]+\))?!?: (?P<desc>\S.*)$",
+    re.IGNORECASE,
+)
 
-    if any((message.lower().startswith(f"{prefix.lower()}:") for prefix in options)):
-        # good commit
+
+def is_valid(message, strict_description=False):
+    """Check the subject line: type(scope)!: description.
+
+    Merge, revert and fixup/squash messages are skipped. With strict_description the
+    description must not start with an uppercase letter or end with a period.
+    """
+    if SKIP.match(message):
+        return True
+    match = SUBJECT.match(message.splitlines()[0] if message else "")
+    if not match:
+        return False
+    desc = match.group("desc")
+    return not (strict_description and (desc[0].isupper() or desc.endswith(".")))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--strict-description", action="store_true")
+    parser.add_argument("commit_msg_file", type=Path)
+    args = parser.parse_args(argv)
+
+    message = args.commit_msg_file.read_text().strip()
+    if is_valid(message, args.strict_description):
         sys.exit(0)
 
     print(ColorText.format(ERROR_MESSAGE, "red"))
